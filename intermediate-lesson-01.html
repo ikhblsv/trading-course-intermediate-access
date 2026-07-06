@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Structure — Intermediate Lesson 01</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0D1117;
+    --surface:#141A22;
+    --surface-2:#1B232D;
+    --border:#26313E;
+    --text:#EDF2F6;
+    --text-muted:#8B96A6;
+    --text-faint:#5C6675;
+    --accent:#4C9FE8;
+    --accent-dim:rgba(76,159,232,0.14);
+    --green:#2FBE72;
+    --green-dim:rgba(47,190,114,0.14);
+    --red:#F0555B;
+    --red-dim:rgba(240,85,91,0.14);
+    --amber:#E0A030;
+    --amber-dim:rgba(224,160,48,0.14);
+    --display: 'Space Grotesk', sans-serif;
+    --body: 'Inter', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{ background:var(--bg); color:var(--text); font-family:var(--body); line-height:1.6; -webkit-font-smoothing:antialiased; }
+
+  body::before{
+    content:""; position:fixed; inset:0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 64px 64px; opacity:0.06; pointer-events:none; z-index:0;
+  }
+
+  /* ---------- ambient theme glow layers ---------- */
+  .glow{ position:fixed; inset:0; z-index:0; pointer-events:none; opacity:0; transition:opacity 1.1s ease; }
+  #glow-blue{ background:radial-gradient(circle at 75% 20%, rgba(76,159,232,0.10), transparent 55%); }
+  #glow-green{ background:radial-gradient(circle at 75% 20%, rgba(47,190,114,0.10), transparent 55%); }
+  #glow-red{ background:radial-gradient(circle at 75% 20%, rgba(240,85,91,0.10), transparent 55%); }
+  .glow.active{ opacity:1; }
+
+  /* ---------- ambient drifting candles ---------- */
+  .ambient{ position:fixed; inset:0; overflow:hidden; z-index:0; pointer-events:none; }
+  .ambient span{ position:absolute; bottom:-200px; width:28px; border-radius:3px; opacity:0.05; animation:drift linear infinite; }
+  @keyframes drift{ 0%{ transform:translateY(0); } 100%{ transform:translateY(-140vh); } }
+
+  ::selection{ background:var(--accent-dim); color:var(--accent); }
+  a{ color:var(--accent); }
+
+  .eyebrow{ font-family:var(--mono); font-size:12px; letter-spacing:0.12em; text-transform:uppercase; color:var(--accent); display:flex; align-items:center; gap:10px; margin-bottom:18px; }
+  .eyebrow .num{ color:var(--text-faint); }
+  .eyebrow .time{ color:var(--text-faint); margin-left:auto; }
+
+  h1,h2,h3{ font-family:var(--display); font-weight:600; letter-spacing:-0.01em; }
+
+  /* ---------- progress rail ---------- */
+  .rail{ position:fixed; left:28px; top:50%; transform:translateY(-50%); z-index:50; display:flex; flex-direction:column; gap:12px; align-items:flex-start; }
+  .rail-line{ position:absolute; left:5px; top:6px; bottom:6px; width:1px; background:var(--border); z-index:-1; }
+  .rail-fill{ position:absolute; left:5px; top:6px; width:1px; background:var(--accent); height:0%; transition:height .4s ease; z-index:-1; }
+  .rail-dot{ display:flex; align-items:center; gap:10px; background:none; border:none; cursor:pointer; padding:0; color:var(--text-faint); font-family:var(--mono); font-size:11px; opacity:0.55; transition:opacity .3s ease, color .3s ease; }
+  .rail-dot .dot{ width:11px; height:11px; border-radius:50%; border:1.5px solid var(--text-faint); background:var(--bg); flex-shrink:0; transition:all .3s ease; }
+  .rail-dot .label{ max-width:0; overflow:hidden; white-space:nowrap; transition:max-width .3s ease; }
+  .rail-dot:hover .label, .rail-dot.active .label{ max-width:160px; }
+  .rail-dot.active{ opacity:1; color:var(--text); }
+  .rail-dot.active .dot{ border-color:var(--accent); background:var(--accent); box-shadow:0 0 0 4px var(--accent-dim); }
+  @media (max-width:900px){ .rail{ display:none; } }
+
+  main{ position:relative; z-index:1; }
+  section{ min-height:100vh; display:flex; flex-direction:column; justify-content:center; padding:110px clamp(24px,8vw,140px); border-bottom:1px solid var(--border); position:relative; }
+  .section-inner{ max-width:1140px; margin:0 auto; width:100%; position:relative; }
+  .grid-2{ display:grid; grid-template-columns:1.05fr 0.95fr; gap:64px; align-items:center; }
+  @media (max-width:900px){ .grid-2{ grid-template-columns:1fr; gap:40px; } }
+
+  .body-copy{ font-size:17px; color:var(--text-muted); max-width:64ch; }
+  .body-copy + .body-copy{ margin-top:16px; }
+  .body-copy strong{ color:var(--text); font-weight:600; }
+
+  .block-title{ font-size:clamp(26px,3.2vw,38px); margin-bottom:22px; color:var(--text); }
+
+  /* callouts */
+  .callout{ border-left:3px solid var(--accent); background:var(--surface); padding:14px 18px; border-radius:0 10px 10px 0; font-size:14.5px; color:var(--text-muted); margin-top:18px; max-width:64ch; }
+  .callout .callout-label{ font-family:var(--mono); font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); display:block; margin-bottom:6px; }
+  .callout.warn{ border-left-color:var(--amber); }
+  .callout.warn .callout-label{ color:var(--amber); }
+  .callout.tip{ border-left-color:var(--green); }
+  .callout.tip .callout-label{ color:var(--green); }
+
+  .diagram-card, .chart-wrap{ background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:26px; position:relative; overflow:visible; }
+  .diagram-card svg{ width:100%; height:auto; display:block; }
+  .chart-scroll{ overflow-x:auto; overflow-y:hidden; -webkit-overflow-scrolling:touch; border-radius:8px; }
+  .chart-scroll svg{ display:block; height:auto; width:900px; }
+  @media (min-width:820px){ .chart-scroll svg{ width:100%; } }
+  .chart-scroll::-webkit-scrollbar{ height:6px; }
+  .chart-scroll::-webkit-scrollbar-thumb{ background:var(--border); border-radius:3px; }
+  .scroll-nudge{ display:none; font-family:var(--mono); font-size:10px; color:var(--text-faint); margin-top:8px; letter-spacing:.06em; text-transform:uppercase; }
+  @media (max-width:819px){ .scroll-nudge{ display:block; } }
+
+  /* reveal on scroll — gated behind confirmed JS support, so content is visible by default without it */
+  html.js-ready .reveal{ opacity:0; transform:translateY(24px); transition:opacity .7s ease, transform .7s ease; }
+  html.js-ready section.in-view .reveal{ opacity:1; transform:translateY(0); }
+  html.js-ready section.in-view .reveal.d1{ transition-delay:.08s; }
+  html.js-ready section.in-view .reveal.d2{ transition-delay:.18s; }
+
+  html.js-ready .draw{ stroke-dasharray:1; stroke-dashoffset:1; transition:stroke-dashoffset 1.1s cubic-bezier(.4,0,.2,1); }
+  html.js-ready section.in-view .draw{ stroke-dashoffset:0; }
+  html.js-ready .fade-in{ opacity:0; transition:opacity .6s ease; }
+  html.js-ready section.in-view .fade-in{ opacity:1; }
+  html.js-ready .fade-in.t1{ transition-delay:.5s; } html.js-ready .fade-in.t2{ transition-delay:.7s; } html.js-ready .fade-in.t3{ transition-delay:.9s; }
+  html.js-ready .fade-in.t4{ transition-delay:1.1s; } html.js-ready .fade-in.t5{ transition-delay:1.3s; } html.js-ready .fade-in.t6{ transition-delay:1.5s; }
+  html.js-ready .grow{ transform-origin:bottom; transform:scaleY(0); transition:transform .8s cubic-bezier(.4,0,.2,1); }
+  html.js-ready section.in-view .grow{ transform:scaleY(1); }
+
+  .chip-bg-blue{ fill:var(--accent-dim); stroke:var(--accent); stroke-width:1; }
+  .chip-text-blue{ fill:var(--accent); font-family:var(--mono); font-size:11px; }
+  .grid-line{ stroke:var(--border); stroke-width:1; stroke-dasharray:3 4; }
+  .axis-label{ font-family:var(--mono); font-size:9px; fill:var(--text-faint); }
+  .ticker-label{ font-family:var(--mono); font-size:11px; fill:var(--text-muted); letter-spacing:.05em; }
+  .anno-label{ font-family:var(--mono); font-size:10px; fill:var(--accent); }
+
+  /* pop-in floating badges — same progressive-enhancement gating */
+  .badge{ position:absolute; background:var(--surface-2); border:1px solid var(--border); border-radius:20px; padding:7px 14px; font-family:var(--mono); font-size:11.5px; color:var(--text); pointer-events:none; z-index:6; white-space:nowrap; box-shadow:0 8px 24px rgba(0,0,0,.35); }
+  html.js-ready .badge{ opacity:0; transform:scale(.6) rotate(-6deg); transition:opacity .55s cubic-bezier(.34,1.56,.64,1), transform .55s cubic-bezier(.34,1.56,.64,1); }
+  html.js-ready section.in-view .badge{ opacity:1; transform:scale(1) rotate(-2deg); }
+  .badge.dot-green::before{ content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--green); margin-right:7px; }
+  .badge.dot-red::before{ content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--red); margin-right:7px; }
+  .badge.dot-blue::before{ content:''; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--accent); margin-right:7px; }
+  @media (max-width:600px){
+    .badge{ font-size:10px; padding:6px 10px; white-space:normal; max-width:58%; line-height:1.35; box-shadow:0 6px 16px rgba(0,0,0,.35); }
+  }
+
+  /* ---------- hero ---------- */
+  .hero{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:60px clamp(24px,8vw,140px); text-align:center; border-bottom:1px solid var(--border); position:relative; }
+  .hero-eyebrow{ font-family:var(--mono); font-size:13px; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-faint); margin-bottom:28px; }
+  .hero h1{ font-size:clamp(38px,6.4vw,74px); line-height:1.05; max-width:16ch; margin:0 auto 28px; }
+  .hero h1 .hl{ color:var(--accent); }
+  .hero p{ color:var(--text-muted); font-size:18px; max-width:52ch; margin:0 auto 36px; }
+  .hero-candle{ width:120px; height:180px; margin:0 auto 40px; }
+  .objectives{ display:flex; gap:10px; flex-wrap:wrap; justify-content:center; max-width:620px; margin:0 auto 44px; }
+  .objectives span{ font-family:var(--mono); font-size:11.5px; color:var(--text-muted); background:var(--surface); border:1px solid var(--border); padding:7px 14px; border-radius:20px; }
+  .scroll-hint{ font-family:var(--mono); font-size:11px; color:var(--text-faint); display:flex; flex-direction:column; align-items:center; gap:10px; letter-spacing:0.1em; text-transform:uppercase; }
+  .scroll-hint .line{ width:1px; height:36px; background:linear-gradient(var(--text-faint), transparent); animation:pulse 2s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{ opacity:.3; } 50%{ opacity:1; } }
+
+  .rule-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:22px 24px; display:flex; gap:16px; align-items:flex-start; }
+  .rule-card + .rule-card{ margin-top:14px; }
+  .rule-num{ font-family:var(--mono); font-size:13px; color:var(--accent); background:var(--accent-dim); border:1px solid var(--accent); width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .rule-card h4{ font-family:var(--display); font-size:16px; margin-bottom:6px; }
+  .rule-card p{ color:var(--text-muted); font-size:14.5px; }
+
+  .recap-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-top:8px; }
+  @media (max-width:700px){ .recap-grid{ grid-template-columns:1fr; } }
+  .recap-card{ background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; }
+  .recap-card .tag{ font-family:var(--mono); font-size:11px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.08em; }
+  .recap-card h4{ font-family:var(--display); font-size:16px; margin:8px 0 6px; }
+  .recap-card p{ color:var(--text-muted); font-size:13.5px; }
+
+  .next-lesson{ margin-top:36px; display:inline-flex; align-items:center; gap:12px; background:var(--surface); border:1px solid var(--border); padding:14px 20px; border-radius:12px; font-family:var(--mono); font-size:12.5px; color:var(--text-muted); }
+  .next-lesson strong{ color:var(--text); font-family:var(--display); font-size:14px; }
+
+  .twin-charts{ display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:700px){ .twin-charts{ grid-template-columns:1fr; } }
+  .twin-charts .chart-wrap h5{ font-family:var(--mono); font-size:11px; color:var(--text-faint); text-transform:uppercase; letter-spacing:.06em; margin-bottom:10px; }
+
+  footer{ padding:60px clamp(24px,8vw,140px) 80px; text-align:center; color:var(--text-faint); font-family:var(--mono); font-size:12px; }
+</style>
+</head>
+<body>
+<script>document.documentElement.classList.add('js-ready');</script>
+
+<div class="glow" id="glow-blue"></div>
+<div class="glow" id="glow-green"></div>
+<div class="glow" id="glow-red"></div>
+<div class="ambient" id="ambient"></div>
+
+<nav class="rail" id="rail">
+  <div class="rail-line"></div>
+  <div class="rail-fill" id="railFill"></div>
+</nav>
+
+<main>
+
+  <!-- HERO -->
+  <section class="hero" id="hero-section">
+    <div>
+      <div class="hero-eyebrow">Intermediate Tier — Lesson 01</div>
+      <svg class="hero-candle" id="heroCandle" viewBox="0 0 240 140" style="width:220px; height:auto;">
+        <polyline points="10,110 50,70 90,90 130,40 170,65 210,20" fill="none" stroke="var(--text-faint)" stroke-width="3" pathLength="1" class="draw-hero"/>
+        <circle cx="50" cy="70" r="4" fill="var(--accent)"/>
+        <circle cx="130" cy="40" r="4" fill="var(--accent)"/>
+        <circle cx="210" cy="20" r="5" fill="var(--green)"/>
+      </svg>
+      <h1>Stop <span class="hl">guessing</span> the trend.</h1>
+      <p>A complete, readable version of this lesson — full narration, real chart examples, and every diagram, for learning to read market structure like a professional.</p>
+      <div class="objectives">
+        <span>✓ Spot HH/HL and LH/LL</span>
+        <span>✓ Read impulse vs correction</span>
+        <span>✓ Confirm a real Break of Structure</span>
+        <span>✓ Avoid the internal structure trap</span>
+      </div>
+      <div class="scroll-hint"><div class="line"></div>Scroll</div>
+    </div>
+  </section>
+
+  <!-- 1. HOOK -->
+  <section data-index="0" data-label="Hook" data-theme="blue">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">01 / 12</span> Hook <span class="time">00:00–00:25</span></div>
+      <h2 class="block-title reveal d1">Which way is the market actually going?</h2>
+      <p class="body-copy reveal d2">You're looking at a chart. Price goes up, then down, then up again. Is this a bullish trend or a bearish one? No idea. You go long, price drops. You go short, price rips higher. And it keeps happening.</p>
+      <p class="body-copy reveal d2">The problem isn't your strategy — the problem is you're reading market structure wrong. Today you'll learn how to read it correctly. By the end of this lesson, you'll know exactly where the market is heading, on any chart, on any timeframe.</p>
+      <div class="callout reveal d2">
+        <span class="callout-label">Why it matters</span>
+        Every strategy you'll ever learn — liquidity, order blocks, breaker blocks, anything — sits on top of market structure. If you can't reliably tell whether you're in an uptrend, downtrend, or range, none of the advanced concepts will save you.
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. AGENDA -->
+  <section data-index="1" data-label="Agenda" data-theme="blue">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">02 / 12</span> Agenda <span class="time">00:25–00:55</span></div>
+      <h2 class="block-title reveal d1">Five things, in order</h2>
+      <p class="body-copy reveal d2">We'll cover the three market phases you need to know, how to correctly identify a trend using highs and lows, impulses and corrections, when a trend actually breaks (Break of Structure, or BOS), and finally, the biggest mistake that blows up accounts.</p>
+      <p class="body-copy reveal d2">By the end, you'll understand where the market is going, be able to spot structure on any chart, and know how to enter trades correctly.</p>
+    </div>
+  </section>
+
+  <!-- 3. THREE MARKET PHASES -->
+  <section data-index="2" data-label="3 Phases" data-theme="blue">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">03 / 12</span> The Three Market Phases <span class="time">00:55–01:40</span></div>
+      <h2 class="block-title reveal d1">Bullish, bearish, or nothing</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:28px;">Trading is not a magic button — to trade well, you need to understand market structure first. There are three phases every market moves through. An <strong>uptrend</strong> (bullish) — your only job is to buy, never sell. A <strong>downtrend</strong> (bearish) — your only job is to sell, never buy. And <strong>consolidation</strong> (a range) — your job is to stay out until the market picks a direction.</p>
+      <div class="diagram-card reveal d2">
+        <svg viewBox="0 0 680 260">
+          <rect x="20" y="60" width="200" height="160" fill="var(--green-dim)" rx="4"/>
+          <rect x="240" y="60" width="200" height="160" fill="var(--surface-2)" rx="4"/>
+          <rect x="460" y="60" width="200" height="160" fill="var(--red-dim)" rx="4"/>
+          <text x="120" y="45" text-anchor="middle" style="fill:var(--green); font-family:var(--mono); font-size:11px;" class="fade-in t1">UPTREND — buy only</text>
+          <text x="340" y="45" text-anchor="middle" style="fill:var(--text-faint); font-family:var(--mono); font-size:11px;" class="fade-in t1">RANGE — stay out</text>
+          <text x="560" y="45" text-anchor="middle" style="fill:var(--red); font-family:var(--mono); font-size:11px;" class="fade-in t1">DOWNTREND — sell only</text>
+          <polyline points="40,180 90,120 140,150 190,90 240,130 290,100 340,140 390,100 440,130 460,110 510,160 560,130 610,190 650,170" fill="none" stroke="var(--text-muted)" stroke-width="2" pathLength="1" class="draw fade-in t2"/>
+        </svg>
+      </div>
+      <p class="body-copy reveal d2" style="margin-top:24px;">Sounds simple. But in practice, most traders can't actually tell which phase they're in — price goes up, down, up, down, and they freeze. Most try to answer that with trendlines. Here's the problem: the moment price breaks a trendline, the logic says sell. But price is still going up. <strong>Trendlines are not a reliable way to read market structure.</strong></p>
+      <div class="callout warn reveal d2">
+        <span class="callout-label">Common mistake</span>
+        Drawing a trendline and treating a single touch-and-break as gospel. Trendlines are drawn after the fact to fit what already happened — they bend to your bias. Structure, built from actual swing highs and lows, doesn't.
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. KEY LEVELS INTRO -->
+  <section data-index="3" data-label="Key Levels" data-theme="blue">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">04 / 12</span> Reading Structure the Right Way <span class="time">01:40–02:10</span></div>
+      <h2 class="block-title reveal d1">Stop looking at lines. Look at levels.</h2>
+      <p class="body-copy reveal d2">What actually works is looking at how price is forming — specifically, the key levels it creates: its swing highs and swing lows. Every time price turns, it leaves a mark. String those marks together in sequence, and the market tells you exactly what it's doing. No line-drawing bias required.</p>
+    </div>
+  </section>
+
+  <!-- 5. UPTREND HH/HL -->
+  <section data-index="4" data-label="HH / HL" data-theme="green">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">05 / 12</span> Uptrend Structure <span class="time">02:10–03:00</span></div>
+      <h2 class="block-title reveal d1">Higher highs, higher lows</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:28px;">In an uptrend, every new high is higher than the one before it — a <strong>Higher High (HH)</strong>. And every new low is higher than the one before it too — a <strong>Higher Low (HL)</strong>. As long as we keep printing HH and HL, the trend is bullish.</p>
+      <div class="chart-wrap reveal d2">
+        <div class="chart-scroll" id="chart-uptrend"></div>
+        <div class="scroll-nudge">← scroll to see the full chart →</div>
+      </div>
+      <div class="callout tip reveal d2">
+        <span class="callout-label">Why it matters</span>
+        Our job in an uptrend: buy on the pullback — right at the higher low — and take profit as price pushes into a new higher high. You're not predicting anything; you're just reacting to what structure already told you.
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. DOWNTREND LH/LL -->
+  <section data-index="5" data-label="LH / LL" data-theme="red">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">06 / 12</span> Downtrend Structure <span class="time">03:00–03:40</span></div>
+      <h2 class="block-title reveal d1">Lower highs, lower lows</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:28px;">A downtrend is the mirror image: every new low is lower than the last — a <strong>Lower Low (LL)</strong>. And every new high is lower than the last — a <strong>Lower High (LH)</strong>. Here's how you catch the shift: structure prints a lower low, breaking the previous low. Then price pulls back but fails to make a new high — a lower high forms instead. That combination tells you the trend has flipped bearish.</p>
+      <div class="chart-wrap reveal d2">
+        <div class="chart-scroll" id="chart-downtrend"></div>
+        <div class="scroll-nudge">← scroll to see the full chart →</div>
+      </div>
+      <div class="callout warn reveal d2">
+        <span class="callout-label">Common mistake</span>
+        Calling a downtrend after just one lower low. You need to see the follow-through — a failed rally that makes a lower high — before you can confidently say structure has actually flipped.
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. REAL CHART WALKTHROUGH -->
+  <section data-index="6" data-label="Real Chart" data-theme="blue">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">07 / 12</span> Reading Structure on a Real Chart <span class="time">03:40–05:10</span></div>
+      <h2 class="block-title reveal d1">Bearish, then bullish, in one chart</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:28px;">Let's put this on a real chart. Starting from the left: higher high, higher low — bullish structure. Now watch: price makes a lower low, breaking the previous higher low. It pulls back and fails to reach a new high — a lower high. Lower low, lower high, repeated — structure has flipped bearish. Follow it through: eventually price breaks back above the last lower high — the first sign structure is shifting again. A higher high forms, a higher low holds, and we're back in bullish structure.</p>
+      <div class="chart-wrap reveal d2">
+        <div class="chart-scroll" id="chart-walkthrough"></div>
+        <div class="scroll-nudge">← scroll to see the full chart →</div>
+      </div>
+      <div class="callout tip reveal d2">
+        <span class="callout-label">Why it matters</span>
+        This is exactly how you read any chart: don't guess — find the key swing points, label them, and let the sequence tell you the trend. Ignore minor wiggles in between; only mark the levels that are genuinely significant swing points.
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. IMPULSE VS CORRECTION -->
+  <section data-index="7" data-label="Impulse/Correction" data-theme="blue">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">08 / 12</span> Impulse vs Correction <span class="time">05:10–06:10</span></div>
+      <h2 class="block-title reveal d1">Which leg do you actually trade?</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:28px;">An <strong>impulse</strong> is the strong move that breaks structure and prints a new high or low. A <strong>correction</strong> is the move against the trend — it doesn't break structure, it just lets the market breathe before the next impulse. In an uptrend, we want to buy on the correction — never chase the impulse after it's already moved. In a downtrend, it's the opposite: sell on the correction, take profit as the impulse extends toward a new low.</p>
+      <div class="diagram-card reveal d2">
+        <svg viewBox="0 0 680 260">
+          <line x1="60" y1="220" x2="140" y2="90" stroke="var(--green)" stroke-width="3" pathLength="1" class="draw fade-in t1"/>
+          <line x1="140" y1="90" x2="200" y2="150" stroke="var(--text-faint)" stroke-width="1.5" stroke-dasharray="5 5" pathLength="1" class="draw fade-in t2"/>
+          <line x1="200" y1="150" x2="300" y2="50" stroke="var(--green)" stroke-width="3" pathLength="1" class="draw fade-in t2"/>
+          <line x1="300" y1="50" x2="360" y2="110" stroke="var(--text-faint)" stroke-width="1.5" stroke-dasharray="5 5" pathLength="1" class="draw fade-in t3"/>
+          <line x1="360" y1="110" x2="460" y2="20" stroke="var(--green)" stroke-width="3" pathLength="1" class="draw fade-in t3"/>
+          <rect x="120" y="230" width="30" height="20" rx="4" fill="var(--green-dim)" stroke="var(--green)" stroke-width="1" class="fade-in t4"/>
+          <text x="230" y="245" style="fill:var(--text-muted); font-family:var(--mono); font-size:11px;" class="fade-in t4">Impulse (solid) — don't chase</text>
+          <rect x="460" y="230" width="30" height="20" rx="4" fill="var(--surface-2)" stroke="var(--text-faint)" stroke-width="1" stroke-dasharray="3 3" class="fade-in t5"/>
+          <text x="570" y="245" style="fill:var(--text-muted); font-family:var(--mono); font-size:11px;" class="fade-in t5">Correction (dashed) — enter here</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. BOS -->
+  <section data-index="8" data-label="BOS" data-theme="blue">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">09 / 12</span> Break of Structure — BOS <span class="time">06:10–07:30</span></div>
+      <h2 class="block-title reveal d1">Confirming the trend is still alive</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:28px;">A <strong>Break of Structure (BOS)</strong> happens when price breaks the previous significant high or low. In an uptrend: we form a high, price pulls back, then the next impulse breaks above that high — that's a BOS. Every time we break the prior high, that's confirmation the uptrend is continuing. Same logic in a downtrend, just flipped. There's also a BOS that signals a full structure reversal — when price breaks the opposite key level instead.</p>
+      <div class="chart-wrap reveal d2">
+        <div class="chart-scroll" id="chart-bos"></div>
+        <div class="scroll-nudge">← scroll to see the full chart →</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10. VALID BOS -->
+  <section data-index="9" data-label="Valid BOS" data-theme="red">
+    <div class="section-inner grid-2">
+      <div>
+        <div class="eyebrow reveal"><span class="num">10 / 12</span> What Makes a BOS Valid <span class="time">07:30–08:20</span></div>
+        <h2 class="block-title reveal d1">Body vs wick — it matters</h2>
+        <p class="body-copy reveal d2">One critical rule: a Break of Structure is only valid if the <strong>candle body</strong> closes beyond the level — not just the wick. If price only pokes through with a wick and the body closes back below it, that's not a BOS — that's a <strong>liquidity sweep</strong>. Big players are grabbing liquidity, not actually shifting the trend.</p>
+        <div class="callout warn reveal d2">
+          <span class="callout-label">Common mistake</span>
+          Marking a BOS the instant a wick pokes above a level, then getting stopped out when price snaps back. Wait for the candle to close before you trust the break.
+        </div>
+      </div>
+      <div class="diagram-card reveal d2">
+        <svg viewBox="0 0 420 320">
+          <line x1="20" y1="140" x2="400" y2="140" stroke="var(--text-faint)" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="20" y="128" style="fill:var(--text-faint); font-family:var(--mono); font-size:10px;">key level</text>
+          <line x1="130" y1="60" x2="130" y2="220" stroke="var(--t)" stroke-width="1.5"/>
+          <rect x="105" y="80" width="50" height="60" rx="3" fill="var(--green-dim)" stroke="var(--green)" stroke-width="2"/>
+          <text x="130" y="250" text-anchor="middle" style="fill:var(--green); font-family:var(--display); font-size:13px;">Valid BOS</text>
+          <text x="130" y="268" text-anchor="middle" style="fill:var(--text-muted); font-family:var(--mono); font-size:10px;">body closes past</text>
+          <line x1="300" y1="60" x2="300" y2="220" stroke="var(--t)" stroke-width="1.5"/>
+          <rect x="275" y="150" width="50" height="40" rx="3" fill="var(--red-dim)" stroke="var(--red)" stroke-width="2"/>
+          <text x="300" y="250" text-anchor="middle" style="fill:var(--red); font-family:var(--display); font-size:13px;">Liquidity Sweep</text>
+          <text x="300" y="268" text-anchor="middle" style="fill:var(--text-muted); font-family:var(--mono); font-size:10px;">wick only</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- 11. INTERNAL STRUCTURE MISTAKE -->
+  <section data-index="10" data-label="Internal Trap" data-theme="red">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">11 / 12</span> The Mistake That Kills Accounts <span class="time">08:20–09:40</span></div>
+      <h2 class="block-title reveal d1">Trading internal structure</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:28px;">Picture this: we're in an uptrend. Impulse up, higher high. Pullback, higher low. Another impulse, another higher high. Now price starts trading inside that range. Price dips down and breaks a <strong>local</strong> low — notice that word, local. Most traders see this dip, think structure just broke, flip bearish, and short the pullback. But that local low was never a key structural level — it was just noise inside the range. Price reverses and rips straight through the real higher high, straight into the trade that was supposed to be a short.</p>
+      <div class="chart-wrap reveal d2">
+        <div class="chart-scroll" id="chart-internal"></div>
+        <div class="scroll-nudge">← scroll to see the full chart →</div>
+      </div>
+      <div class="callout tip reveal d2">
+        <span class="callout-label">The fix</span>
+        Before you take any trade off a "break," ask yourself — is this actually breaking a key structural level, or just a wiggle inside the current range? Always check the higher timeframe first to confirm what range you're really trading inside.
+      </div>
+    </div>
+  </section>
+
+  <!-- 12. RECAP -->
+  <section data-index="11" data-label="Recap" data-theme="green">
+    <div class="section-inner">
+      <div class="eyebrow reveal"><span class="num">12 / 12</span> Recap</div>
+      <h2 class="block-title reveal d1">Structure is the foundation.</h2>
+      <p class="body-copy reveal d2" style="margin-bottom:24px;">Three market phases: bullish — we buy, bearish — we sell, consolidation — we stay out. To identify the trend, watch the key levels: HH and HL mean bullish, LH and LL mean bearish. Impulses move the market, corrections are where we enter. A real Break of Structure only counts when the candle body closes past the level. And don't fall for internal structure — only key levels matter.</p>
+      <div class="recap-grid reveal d2">
+        <div class="recap-card"><div class="tag">Step 1</div><h4 style="color:var(--accent)">Identify phase</h4><p>Uptrend, downtrend, or range — using HH/HL or LH/LL, never trendlines.</p></div>
+        <div class="recap-card"><div class="tag">Step 2</div><h4 style="color:var(--accent)">Confirm with BOS</h4><p>Body closes past the level. Wick-only means liquidity sweep, not a break.</p></div>
+        <div class="recap-card"><div class="tag">Step 3</div><h4 style="color:var(--accent)">Enter on correction</h4><p>Never chase the impulse. Enter on the pullback, avoid internal noise.</p></div>
+      </div>
+      <p class="body-copy reveal d2" style="margin-top:24px;">Always check the higher timeframe first, wait for the correction, confirm your zone on the lower timeframe, then enter. Structure is the foundation — without it, nothing else works.</p>
+      <div class="reveal d2">
+        <a href="intermediate-lesson-02.html" class="next-lesson" style="text-decoration:none; cursor:pointer;">Next up → <strong>Intermediate Lesson 02: Why I Trade 1:1 Risk-Reward</strong></a>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer><a href="index.html" style="color:var(--text-faint); text-decoration:none;">← Back to course overview</a> &nbsp;·&nbsp; Intermediate Lesson 1 of 2 — Market Structure</footer>
+
+<script>
+  /* ---------- seeded random + chart generator ---------- */
+  function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+
+  function genSeries(seed,n,start,vol,drift){
+    drift = drift||0;
+    const rand=mulberry32(seed); let price=start; const out=[];
+    for(let i=0;i<n;i++){
+      const open=price; const change=(rand()-0.5)*vol + drift; let close=open+change;
+      const high=Math.max(open,close)+rand()*vol*0.35;
+      const low=Math.min(open,close)-rand()*vol*0.35;
+      out.push({open,high,low,close}); price=close;
+    }
+    return out;
+  }
+
+  function renderChart(elId, opts){
+    const el=document.getElementById(elId); if(!el) return;
+    let candles=genSeries(opts.seed,opts.n,opts.start,opts.vol,opts.drift);
+    if(opts.overrides){ Object.keys(opts.overrides).forEach(i=>{ candles[i]=Object.assign({},candles[i],opts.overrides[i]); }); }
+    const W=900,H=340,padL=16,padR=64,padT=44,padB=20;
+    const plotW=W-padL-padR, plotH=H-padT-padB;
+    const highs=candles.map(c=>c.high), lows=candles.map(c=>c.low);
+    let max=Math.max(...highs), min=Math.min(...lows);
+    (opts.annotations||[]).forEach(a=>{ if(a.type==='line'){ max=Math.max(max,a.y); min=Math.min(min,a.y); } });
+    const range=(max-min)||1;
+    const y=v=>padT+(1-(v-min)/range)*plotH;
+    const n=candles.length, slot=plotW/n, cw=Math.max(3,slot*0.62);
+
+    let svg=`<svg viewBox="0 0 ${W} ${H}">`;
+    for(let i=0;i<=4;i++){
+      const gy=padT+plotH*i/4;
+      svg+=`<line x1="${padL}" y1="${gy}" x2="${W-padR+44}" y2="${gy}" class="grid-line"/>`;
+      svg+=`<text x="${W-padR+8}" y="${gy+4}" class="axis-label">${(max-range*i/4).toFixed(2)}</text>`;
+    }
+    svg+=`<text x="${padL}" y="22" class="ticker-label">${opts.ticker||''}</text>`;
+
+    candles.forEach((c,i)=>{
+      const cx=padL+slot*i+slot/2, up=c.close>=c.open;
+      const color=up?'var(--green)':'var(--red)', bg=up?'var(--green-dim)':'var(--red-dim)';
+      const bodyTop=y(Math.max(c.open,c.close)), bodyBot=y(Math.min(c.open,c.close));
+      const bodyH=Math.max(1.5,bodyBot-bodyTop);
+      const delay=(i*0.012).toFixed(3);
+      svg+=`<line x1="${cx}" y1="${y(c.high)}" x2="${cx}" y2="${y(c.low)}" stroke="${color}" stroke-width="1.4" pathLength="1" class="draw" style="transition-delay:${delay}s"/>`;
+      svg+=`<rect x="${(cx-cw/2).toFixed(1)}" y="${bodyTop.toFixed(1)}" width="${cw.toFixed(1)}" height="${bodyH.toFixed(1)}" fill="${bg}" stroke="${color}" stroke-width="1.2" rx="1" class="fade-in" style="transition-delay:${(i*0.012+0.15).toFixed(3)}s"/>`;
+    });
+
+    (opts.annotations||[]).forEach((a,ai)=>{
+      const delay=(1.2+ai*0.22).toFixed(2);
+      if(a.type==='zone'){
+        const x0=padL+slot*a.from, x1=padL+slot*(a.to+1);
+        const yTop=y(a.top), yBot=y(a.bottom);
+        svg+=`<rect x="${x0.toFixed(1)}" y="${yTop.toFixed(1)}" width="${(x1-x0).toFixed(1)}" height="${(yBot-yTop).toFixed(1)}" fill="var(--accent-dim)" stroke="var(--accent)" stroke-width="1" class="fade-in" style="transition-delay:${delay}s"/>`;
+        svg+=`<text x="${(x0+8).toFixed(1)}" y="${(yTop-8).toFixed(1)}" class="anno-label fade-in" style="transition-delay:${delay}s">${a.label}</text>`;
+      }
+      if(a.type==='line'){
+        const x0=padL+slot*a.from, x1=padL+slot*(a.to+1);
+        const yy=y(a.y);
+        const col = a.color==='red' ? 'var(--red)' : (a.color==='green' ? 'var(--green)' : 'var(--accent)');
+        svg+=`<line x1="${x0.toFixed(1)}" y1="${yy.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 4" class="fade-in" style="transition-delay:${delay}s"/>`;
+        svg+=`<text x="${(x0+6).toFixed(1)}" y="${(yy-8).toFixed(1)}" class="anno-label fade-in" style="fill:${col}; transition-delay:${delay}s">${a.label}</text>`;
+      }
+      if(a.type==='marker'){
+        const cx=padL+slot*a.index+slot/2, cy=y(a.y);
+        const col = a.dir==='down' ? 'var(--red)' : 'var(--green)';
+        const pts = a.dir==='down' ? `${cx-6},${cy-8} ${cx+6},${cy-8} ${cx},${cy+4}` : `${cx-6},${cy+8} ${cx+6},${cy+8} ${cx},${cy-4}`;
+        svg+=`<polygon points="${pts}" fill="${col}" class="fade-in" style="transition-delay:${delay}s"/>`;
+      }
+      if(a.type==='x'){
+        const cx=padL+slot*a.index+slot/2, cy=y(a.y);
+        svg+=`<line x1="${cx-8}" y1="${cy-8}" x2="${cx+8}" y2="${cy+8}" stroke="var(--red)" stroke-width="3" class="fade-in" style="transition-delay:${delay}s"/>`;
+        svg+=`<line x1="${cx+8}" y1="${cy-8}" x2="${cx-8}" y2="${cy+8}" stroke="var(--red)" stroke-width="3" class="fade-in" style="transition-delay:${delay}s"/>`;
+        svg+=`<text x="${(cx+14).toFixed(1)}" y="${(cy+4).toFixed(1)}" class="anno-label fade-in" style="fill:var(--red); transition-delay:${delay}s">${a.label||''}</text>`;
+      }
+      if(a.type==='label'){
+        const cx=padL+slot*a.index+slot/2, cy=y(a.y);
+        const off = a.pos==='below' ? 22 : -22;
+        const ty = cy+off;
+        const w = 15 + (a.text||'').length*6.4;
+        const col = a.color==='red' ? 'var(--red)' : (a.color==='green' ? 'var(--green)' : 'var(--accent)');
+        const colDim = a.color==='red' ? 'var(--red-dim)' : (a.color==='green' ? 'var(--green-dim)' : 'var(--accent-dim)');
+        svg+=`<rect x="${(cx-w/2).toFixed(1)}" y="${(ty-11).toFixed(1)}" width="${w.toFixed(1)}" height="20" rx="10" fill="${colDim}" stroke="${col}" stroke-width="1" class="fade-in" style="transition-delay:${delay}s"/>`;
+        svg+=`<text x="${cx.toFixed(1)}" y="${(ty+1).toFixed(1)}" text-anchor="middle" dominant-baseline="middle" class="fade-in" style="fill:${col}; font-family:var(--mono); font-size:10.5px; transition-delay:${delay}s">${a.text}</text>`;
+      }
+    });
+
+    svg+='</svg>';
+    el.innerHTML=svg;
+  }
+
+  window.addEventListener('load', () => {
+    // Uptrend structure: HH / HL
+    renderChart('chart-uptrend', { seed:200, n:24, start:100, vol:0.6, drift:0.1, ticker:'EURUSD · 4H — uptrend structure',
+      overrides:{
+        3:{ open:99.0, close:97.8, high:99.2, low:97.6 },
+        7:{ open:98.5, close:101.5, high:101.8, low:98.3 },
+        11:{ open:100.0, close:99.2, high:100.2, low:99.0 },
+        15:{ open:99.5, close:103.0, high:103.3, low:99.3 },
+        19:{ open:102.0, close:101.2, high:102.3, low:101.0 },
+        22:{ open:101.5, close:105.0, high:105.3, low:101.3 }
+      },
+      annotations:[
+        {type:'label', index:7, y:101.8, text:'HH', pos:'above', color:'green'},
+        {type:'label', index:11, y:99.0, text:'HL', pos:'below', color:'green'},
+        {type:'label', index:15, y:103.3, text:'HH', pos:'above', color:'green'},
+        {type:'label', index:19, y:101.0, text:'HL', pos:'below', color:'green'},
+        {type:'label', index:22, y:105.3, text:'HH', pos:'above', color:'green'}
+      ]});
+
+    // Downtrend structure: LH / LL
+    renderChart('chart-downtrend', { seed:201, n:24, start:100, vol:0.6, drift:-0.1, ticker:'EURUSD · 4H — downtrend structure',
+      overrides:{
+        3:{ open:101.0, close:102.2, high:102.4, low:100.8 },
+        7:{ open:101.5, close:98.5, high:101.8, low:98.2 },
+        11:{ open:99.5, close:100.3, high:100.5, low:99.3 },
+        15:{ open:100.0, close:96.5, high:100.2, low:96.3 },
+        19:{ open:97.5, close:98.2, high:98.4, low:97.3 },
+        22:{ open:98.0, close:94.5, high:98.2, low:94.3 }
+      },
+      annotations:[
+        {type:'label', index:7, y:98.2, text:'LL', pos:'below', color:'red'},
+        {type:'label', index:11, y:100.5, text:'LH', pos:'above', color:'red'},
+        {type:'label', index:15, y:96.3, text:'LL', pos:'below', color:'red'},
+        {type:'label', index:19, y:98.4, text:'LH', pos:'above', color:'red'},
+        {type:'label', index:22, y:94.3, text:'LL', pos:'below', color:'red'}
+      ]});
+
+    // Real chart walkthrough: bullish -> bearish -> bullish again
+    renderChart('chart-walkthrough', { seed:202, n:32, start:100, vol:0.55, ticker:'EURUSD · 4H — full structure shift',
+      overrides:{
+        3:{ open:99.0, close:102.0, high:102.3, low:98.8 },
+        7:{ open:101.0, close:100.0, high:101.2, low:99.8 },
+        11:{ open:100.0, close:97.0, high:100.2, low:96.8 },
+        15:{ open:98.0, close:98.8, high:99.5, low:97.5 },
+        19:{ open:97.5, close:94.5, high:97.8, low:94.2 },
+        23:{ open:95.5, close:96.3, high:96.8, low:95.2 },
+        27:{ open:96.0, close:99.5, high:99.8, low:95.8 },
+        30:{ open:98.5, close:98.0, high:98.8, low:97.8 }
+      },
+      annotations:[
+        {type:'label', index:3, y:102.3, text:'HH', pos:'above', color:'green'},
+        {type:'label', index:7, y:99.8, text:'HL', pos:'below', color:'green'},
+        {type:'label', index:11, y:96.8, text:'LL', pos:'below', color:'red'},
+        {type:'label', index:15, y:99.5, text:'LH', pos:'above', color:'red'},
+        {type:'label', index:19, y:94.2, text:'LL', pos:'below', color:'red'},
+        {type:'label', index:23, y:96.8, text:'LH', pos:'above', color:'red'},
+        {type:'label', index:27, y:99.8, text:'HH', pos:'above', color:'green'},
+        {type:'label', index:30, y:97.8, text:'HL', pos:'below', color:'green'}
+      ]});
+
+    // Break of Structure (BOS)
+    renderChart('chart-bos', { seed:203, n:26, start:100, vol:0.6, ticker:'EURUSD · 4H — break of structure',
+      overrides:{
+        3:{ open:99.0, close:97.8, high:99.2, low:97.6 },
+        7:{ open:98.5, close:101.5, high:101.8, low:98.3 },
+        11:{ open:100.0, close:99.2, high:100.2, low:99.0 },
+        14:{ open:99.5, close:102.3, high:102.5, low:99.3 },
+        18:{ open:101.5, close:100.5, high:101.8, low:100.3 },
+        22:{ open:100.8, close:104.0, high:104.3, low:100.6 }
+      },
+      annotations:[
+        {type:'line', from:7, to:14, y:101.8},
+        {type:'line', from:14, to:22, y:102.5},
+        {type:'label', index:14, y:102.5, text:'BOS', pos:'above'},
+        {type:'label', index:22, y:104.3, text:'BOS', pos:'above'}
+      ]});
+
+    // Internal structure trap
+    renderChart('chart-internal', { seed:204, n:26, start:100, vol:0.55, ticker:'EURUSD · 4H — internal structure trap',
+      overrides:{
+        3:{ open:98.0, close:97.0, high:98.2, low:96.8 },
+        7:{ open:97.5, close:100.5, high:100.8, low:97.3 },
+        11:{ open:99.5, close:98.7, high:99.7, low:98.5 },
+        15:{ open:99.0, close:102.0, high:102.3, low:98.8 },
+        19:{ open:101.0, close:99.0, high:101.2, low:98.8 },
+        23:{ open:99.5, close:104.0, high:104.3, low:99.3 }
+      },
+      annotations:[
+        {type:'line', from:11, to:19, y:98.5, color:'green'},
+        {type:'label', index:7, y:100.8, text:'HH', pos:'above', color:'green'},
+        {type:'label', index:11, y:98.5, text:'HL (key)', pos:'below', color:'green'},
+        {type:'label', index:15, y:102.3, text:'HH (key)', pos:'above', color:'green'},
+        {type:'x', index:19, y:98.8, label:'local dip — not a break'},
+        {type:'label', index:23, y:104.3, text:'HH', pos:'above', color:'green'}
+      ]});
+  });
+
+  /* ---------- ambient drifting candles ---------- */
+  (function(){
+    const wrap=document.getElementById('ambient');
+    const rand=mulberry32(42);
+    for(let i=0;i<14;i++){
+      const s=document.createElement('span');
+      const up = rand() > 0.5;
+      s.className = 'c ' + (up?'up':'down');
+      s.style.background = up ? 'var(--green)' : 'var(--red)';
+      s.style.left = (rand()*100)+'vw';
+      s.style.height = (40+rand()*120)+'px';
+      s.style.animationDuration = (28+rand()*30)+'s';
+      s.style.animationDelay = (-rand()*40)+'s';
+      wrap.appendChild(s);
+    }
+  })();
+
+  /* ---------- progress rail + reveal + theme glow ---------- */
+  const sections = Array.from(document.querySelectorAll('main section[data-index]'));
+  const rail = document.getElementById('rail');
+  const railFill = document.getElementById('railFill');
+  const glows = { blue:document.getElementById('glow-blue'), green:document.getElementById('glow-green'), red:document.getElementById('glow-red') };
+
+  sections.forEach(sec => {
+    const btn = document.createElement('button');
+    btn.className = 'rail-dot'; btn.dataset.index = sec.dataset.index;
+    btn.innerHTML = '<span class="dot"></span><span class="label">' + sec.dataset.label + '</span>';
+    btn.addEventListener('click', () => sec.scrollIntoView({behavior:'smooth'}));
+    rail.appendChild(btn);
+  });
+  const dots = Array.from(document.querySelectorAll('.rail-dot'));
+
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if(entry.isIntersecting){
+        entry.target.classList.add('in-view');
+        const idx = entry.target.dataset.index;
+        dots.forEach(d => d.classList.toggle('active', d.dataset.index === idx));
+        railFill.style.height = ((Number(idx)+1) / sections.length * 100) + '%';
+        const theme = entry.target.dataset.theme || 'blue';
+        Object.keys(glows).forEach(k => glows[k].classList.toggle('active', k===theme));
+      }
+    });
+  }, { threshold: 0.45 });
+  sections.forEach(sec => io.observe(sec));
+
+  window.addEventListener('load', () => {
+    document.querySelectorAll('.draw-hero, .draw-hero-rect').forEach(el => {
+      el.style.strokeDasharray = '1'; el.style.strokeDashoffset = '1';
+      requestAnimationFrame(() => { el.style.transition = 'stroke-dashoffset 1.2s cubic-bezier(.4,0,.2,1)'; el.style.strokeDashoffset = '0'; });
+    });
+  });
+</script>
+
+</body>
+</html>
