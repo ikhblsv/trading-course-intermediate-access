@@ -464,7 +464,9 @@
         const yy=y(a.y);
         const col = a.color==='red' ? 'var(--red)' : (a.color==='green' ? 'var(--green)' : 'var(--accent)');
         svg+=`<line x1="${x0.toFixed(1)}" y1="${yy.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${yy.toFixed(1)}" stroke="${col}" stroke-width="1.6" stroke-dasharray="5 4" class="fade-in" style="transition-delay:${delay}s"/>`;
-        svg+=`<text x="${(x0+6).toFixed(1)}" y="${(yy-8).toFixed(1)}" class="anno-label fade-in" style="fill:${col}; transition-delay:${delay}s">${a.label}</text>`;
+        if(a.label){
+          svg+=`<text x="${(x0+6).toFixed(1)}" y="${(yy-8).toFixed(1)}" class="anno-label fade-in" style="fill:${col}; transition-delay:${delay}s">${a.label}</text>`;
+        }
       }
       if(a.type==='marker'){
         const cx=padL+slot*a.index+slot/2, cy=y(a.y);
